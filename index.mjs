@@ -5,6 +5,7 @@ import { MagpieSubscription } from './lib/subscription.mjs';
 import { parseLegacyModel } from './lib/catalog.mjs';
 import { subscriptionRoutes } from './lib/settings-api.mjs';
 import { createHostReferenceImages } from './lib/reference-images.mjs';
+import { installDsBotSettings } from './lib/dsbot-settings.mjs';
 
 export const name = PLUGIN;
 export const inject = ['settings', 'credentials', 'webServer'];
@@ -35,6 +36,7 @@ export function apply(ctx) {
   ctx.inject(['connection'], scope => {
     if (!scope.connection.fetch?.register) { ctx.logger.warn('订阅 GUI 需要支持 connection.fetch 的 DSH 版本；模型同步仍可使用'); return; }
     for (const route of subscriptionRoutes(controller)) scope.effect(() => scope.connection.fetch.register(route), PLUGIN + ':' + route.path);
+    if (profileName === 'ds-bot') installDsBotSettings(scope, path.join(home, 'profiles', profileName));
   });
   ctx.inject(['web'], scope => {
     const common = { id: 'magpie-gateway', available: () => Boolean(controller.connectionConfigured && controller.gatewayTools && controller.config?.searchEnabled), ready: async () => Boolean(controller.config?.searchEnabled && await controller.getKey()) };

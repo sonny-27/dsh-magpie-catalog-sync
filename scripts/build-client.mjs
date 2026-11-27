@@ -15,6 +15,15 @@ const text = [
   '} });', '',
 ].join('\n');
 const file = path.join(root, 'client.js');
-if (process.argv.includes('--check')) {
-  if (await fs.readFile(file, 'utf8') !== text) throw new Error('client.js 已过期，请运行 npm run build');
-} else await fs.writeFile(file, text);
+const reactLicense = (await fs.readFile(new URL('../node_modules/react/LICENSE', import.meta.url), 'utf8')).trim();
+const standalone = await build({ absWorkingDir: root, entryPoints: ['dsbot-client.mjs'],
+  bundle: true, format: 'iife', platform: 'browser', target: 'es2022', charset: 'utf8',
+  banner: { js: `/*! React, React DOM, and Scheduler
+${reactLicense}
+*/` },
+  minify: true, legalComments: 'inline', define: { 'process.env.NODE_ENV': '"production"' }, write: false });
+for (const [target, output] of [[file, text], [path.join(root, 'dsbot-client.js'), standalone.outputFiles[0].text]]) {
+  if (process.argv.includes('--check')) {
+    if (await fs.readFile(target, 'utf8') !== output) throw new Error(path.basename(target) + ' 已过期，请运行 npm run build');
+  } else await fs.writeFile(target, output);
+}

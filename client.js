@@ -349,21 +349,28 @@ function SubscriptionSettings() {
     message && h("p", { role: "status", style: { padding: 12, borderRadius: 8, background: "#8882" } }, message)
   );
 }
+function startImageBinding() {
+  const refresh = () => {
+    void ensureImageBinding().catch(() => {
+    });
+  };
+  refresh();
+  const timer = setInterval(refresh, 3e4);
+  return () => clearInterval(timer);
+}
 function registerSubscriptionUI(ctx) {
-  ctx.effect(() => ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "magpie-subscription", order: 86, label: () => "Magpie 订阅" }, SubscriptionSettings)), "magpie-subscription:settings");
-  ctx.effect(() => {
-    let stopped = false;
-    const refresh = () => {
-      if (!stopped) void ensureImageBinding().catch(() => {
-      });
-    };
-    refresh();
-    const timer = setInterval(refresh, 3e4);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, "magpie-subscription:image-binding");
+  const entry = { id: "magpie-subscription", label: () => "Magpie 订阅" };
+  ctx.effect(() => ctx.slots.inject("settings.section", () => ctx.slots.register({
+    ...entry,
+    name: "settings.section",
+    order: 86
+  }, SubscriptionSettings)), "magpie-subscription:settings");
+  ctx.effect(() => ctx.slots.inject("plugins.tab", () => ctx.slots.register({
+    ...entry,
+    name: "plugins.tab",
+    order: 86
+  }, SubscriptionSettings)), "magpie-subscription:plugins-tab");
+  ctx.effect(startImageBinding, "magpie-subscription:image-binding");
 }
 
 // client.mjs

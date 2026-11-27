@@ -1,6 +1,6 @@
 {
   "name": "dsh-magpie-catalog-sync",
-  "version": "0.4.10",
+  "version": "0.4.12",
   "description": "Automatically import Magpie model capabilities, reasoning efforts and advertised service tiers into DSH and DS Bot.",
   "type": "module",
   "main": "index.mjs",
@@ -13,6 +13,8 @@
     "index.mjs",
     "client.js",
     "client.mjs",
+    "dsbot-client.js",
+    "dsbot-client.mjs",
     "lib",
     "server",
     "scripts/install-local.mjs",
@@ -41,7 +43,9 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "repository": {
     "type": "git",

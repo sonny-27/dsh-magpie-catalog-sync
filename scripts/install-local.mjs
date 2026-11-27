@@ -30,7 +30,7 @@ function collect(relative) {
   if (stat.isDirectory()) for (const child of fs.readdirSync(file)) collect(path.join(relative, child));
   else files.push(relative);
 }
-for (const entry of ['package.json', 'index.mjs', 'client.js', 'client.mjs', 'lib', 'server', 'cordis.patch.yml', 'README.md', 'LICENSE']) collect(entry);
+for (const entry of ['package.json', 'index.mjs', 'client.js', 'client.mjs', 'dsbot-client.js', 'lib', 'server', 'cordis.patch.yml', 'README.md', 'LICENSE']) collect(entry);
 const digest = createHash('sha256');
 for (const file of files.sort()) digest.update(file).update(fs.readFileSync(path.join(source, file)));
 const packageDir = path.join(home, 'plugin-archives', name, packageManifest.version, digest.digest('hex').slice(0, 12), profileName);
