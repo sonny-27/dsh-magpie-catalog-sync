@@ -1,4 +1,4 @@
-# Magpie 订阅 0.4.12
+# Magpie 订阅 0.4.13
 
 0.4.12 适配 DSBot 0.4.1 的独立前端，在原生设置中加载同一份订阅表单。
 
@@ -39,6 +39,14 @@ DSBot 0.3.10 从侧边栏打开 **插件 → Magpie 订阅**。也可打开 **�
 集成验收覆盖了 GPT 和 Gemini 的真实出图。具体可用版本、账号权限及额度以你自己的 Magpie 自动发现结果为准。
 
 当前 Codex 订阅的 `gpt-image-2.5`（含 Flare / Sunburst）、`gpt-image-2.6` 经 Magpie 原生 `magpie/media_model` 验证均归一为 `codex/gpt-image-2`，因此 GUI 标注「Magpie 统一入口」。该结论限定于当前 Magpie MCP；DSH Codex 订阅插件另有直接向 Codex 绘图 API 试传 2.5 型号的实验选项，其 UI 也注明未确认实际型号或质量生效。不能用请求型号或成功出图证明上游采用了指定版本。别名解析随定时同步重新核对。
+
+## MiniMax 视频
+
+在 DSH 或 DSBot 打开「设置 → Magpie 订阅」，同步后在「MiniMax 视频」开启工具并选择默认版本。模型来自当前网关密钥可用的 `generate_video` 列表，复用订阅里的 API 地址与 Key。MiniMax 工具可以独立使用，例如在任意支持工具调用的会话中发「用 Magpie 的 MiniMax H3 做一段 5 秒 16:9 视频，生成后下载 MP4」。
+
+插件在宿主注册 `magpie_minimax_generate_video`、`magpie_minimax_video_result` 和 `magpie_minimax_video_download`。生成中，同一个 `video_` 任务 ID 可继续轮询。完成后，下载工具通过同一网关鉴权，将文件保存在 `<DSH_HOME>/dsh-magpie-catalog-sync/<profile>/videos/`，并返回本机路径。实际生成会消耗 MiniMax 额度，时长和分辨率以所选模型为准。图生视频可使用图片 URL 或宿主能够读取的图片附件。
+
+在原版 DSH Desktop 安装发行包时，解压后进入 `package` 目录，再执行 `node scripts/install-local.mjs --home "$env:USERPROFILE/.dsh" --profile desktop`。重启后在订阅设置中填写网关地址和 Key。已有连接的资料继续使用自己的订阅配置。
 
 ## DSBot 中的使用
 

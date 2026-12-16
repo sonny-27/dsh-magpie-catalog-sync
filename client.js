@@ -340,6 +340,14 @@ function SubscriptionSettings() {
         })
       )
     ),
+    h(
+      "section",
+      { style: style.card },
+      h("h3", null, "MiniMax 视频"),
+      checkbox("minimaxVideoEnabled", "启用 MiniMax 视频工具"),
+      select("minimaxVideoModel", "默认视频版本", [["", "自动选择"], ...(view.minimaxVideoModels ?? []).map((id) => [id, id])]),
+      !view.minimaxVideoModels?.length && h("p", null, "当前网关密钥没有发现 MiniMax 视频模型。请检查 Magpie 视频设置和密钥权限，再同步。")
+    ),
     h("div", { style: style.row }, button("保存并应用订阅设置", async () => {
       await subscriptionAPI("save", form);
       await ensureImageBinding();

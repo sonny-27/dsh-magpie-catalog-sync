@@ -6,6 +6,7 @@ import { parseLegacyModel } from './lib/catalog.mjs';
 import { subscriptionRoutes } from './lib/settings-api.mjs';
 import { createHostReferenceImages } from './lib/reference-images.mjs';
 import { installDsBotSettings } from './lib/dsbot-settings.mjs';
+import { miniMaxVideoTools } from './lib/minimax-video.mjs';
 
 export const name = PLUGIN;
 export const inject = ['settings', 'credentials', 'webServer'];
@@ -33,6 +34,25 @@ export function apply(ctx) {
     },
     onStatus: status => { if (status.lastError) ctx.logger.warn(`${PLUGIN}: ${status.lastError}`); } });
   ctx.provide('magpieCatalogSync', { sync: () => controller.sync(), status: () => controller.status(), controls: () => controller.controls(), setPreference: input => controller.setPreference(input) });
+  ctx.inject(['tools'], scope => {
+    const registered = [];
+    const clear = () => { for (const unregister of registered.splice(0)) unregister(); };
+    const refresh = () => {
+      if (!controller.connectionConfigured || !controller.config?.minimaxVideoEnabled || !controller.toolCatalog?.minimaxVideoModels?.length) return clear();
+      if (registered.length) return;
+      try {
+        for (const tool of miniMaxVideoTools(controller)) registered.push(scope.tools.register(tool));
+      } catch (error) {
+        clear();
+        ctx.logger.warn(`${PLUGIN}: MiniMax 视频工具注册失败：${error.message}`);
+      }
+    };
+    scope.effect(() => {
+      controller.onVideoToolsChanged = refresh;
+      refresh();
+      return () => { controller.onVideoToolsChanged = undefined; clear(); };
+    }, PLUGIN + ':minimax-video');
+  });
   ctx.inject(['connection'], scope => {
     if (!scope.connection.fetch?.register) { ctx.logger.warn('订阅 GUI 需要支持 connection.fetch 的 DSH 版本；模型同步仍可使用'); return; }
     for (const route of subscriptionRoutes(controller)) scope.effect(() => scope.connection.fetch.register(route), PLUGIN + ':' + route.path);
