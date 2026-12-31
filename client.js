@@ -37,94 +37,6 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 
-// lib/catalog.mjs
-var ALIAS = "~magpie-sync~";
-function parseLegacyModel(id, mapping) {
-  if (mapping.has(id)) return { ...mapping.get(id), legacy: false };
-  const at = id.indexOf(ALIAS);
-  if (at < 0) return void 0;
-  const base = mapping.get(id.slice(0, at));
-  if (!base) return void 0;
-  const params = new URLSearchParams(id.slice(at + ALIAS.length));
-  if ([...params.keys()].some((x) => !["tier", "effort"].includes(x))) return void 0;
-  const tier = params.get("tier") || void 0, effort = params.get("effort") || void 0;
-  if (tier && !base.advertisedTiers.includes(tier)) return void 0;
-  if (effort && !base.advertisedEfforts.includes(effort)) return void 0;
-  return { ...base, legacy: true, serviceTier: tier, defaultEffort: effort };
-}
-
-// lib/ui-controls.mjs
-var DEFAULT_EFFORT = "__default__";
-function identifyBot(menuLabel, bots) {
-  return (bots ?? []).find((bot) => menuLabel === `${bot.name} 的模型` || menuLabel === `Model for ${bot.name}`);
-}
-function describeSelection(bot, controls) {
-  const ref = bot?.model ?? bot?.appliedModel;
-  const prefix = controls?.providerId + "/";
-  if (!ref?.startsWith(prefix)) return void 0;
-  const id = ref.slice(prefix.length), mapping = new Map((controls.entries ?? []).map((x) => [x.id, x]));
-  const entry = parseLegacyModel(id, mapping);
-  const model = controls.models?.find((x) => x.id === entry?.canonical);
-  if (!entry || !model) return void 0;
-  const choice = controls.choices?.find((x) => x.botId === bot.id && x.model === model.id) ?? controls.choices?.find((x) => x.botId === "__profile_default__" && x.model === model.id);
-  const asked = (bot.effort === "off" ? "none" : bot.effort) ?? choice?.defaultEffort ?? entry.defaultEffort;
-  return {
-    ref,
-    id,
-    entry,
-    model,
-    choice,
-    legacy: entry.legacy,
-    effort: model.reasoningEfforts.includes(asked) ? asked : DEFAULT_EFFORT,
-    tier: choice?.tier ?? entry.serviceTier ?? ""
-  };
-}
-function selectionPayload(bot, controls, tier) {
-  const selected = describeSelection(bot, controls);
-  if (!selected) throw new Error("当前模型不属于此 Magpie 同步供应商");
-  if (tier && !selected.model.serviceTiers.some((x) => x.id === tier)) throw new Error("模型未提供此速度模式");
-  return {
-    botId: bot.id,
-    model: selected.model.id,
-    tier,
-    sessionIds: [...new Set([bot.id, bot.sessionId, ...bot.parts ?? []].filter(Boolean))]
-  };
-}
-function legacyMigration(bot, controls) {
-  const selected = describeSelection(bot, controls);
-  if (!selected?.legacy) return void 0;
-  const supported = selected.model.nativeEfforts ?? [];
-  return {
-    preference: { ...selectionPayload(bot, controls, selected.tier), defaultEffort: selected.choice?.defaultEffort ?? selected.entry.defaultEffort },
-    botPatch: { id: bot.id, model: controls.providerId + "/" + selected.model.id, effort: supported.includes(bot.effort) ? bot.effort : null }
-  };
-}
-
-// lib/speed-icons.mjs
-var BOLT = "M13 2 4 14h7l-1 8 10-12h-7l1-8Z";
-function speedIconSpec(mode) {
-  return {
-    viewBox: "0 0 24 24",
-    mode,
-    paths: mode === "ultrafast" ? [{ d: BOLT, transform: "translate(5 -1) scale(.78)" }, { d: BOLT, transform: "translate(-1 2) scale(.78)" }] : [{ d: BOLT }]
-  };
-}
-function createSpeedIcon(mode, doc = document) {
-  const spec = speedIconSpec(mode), ns = "http://www.w3.org/2000/svg";
-  const svg = doc.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", spec.viewBox);
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("data-speed-mode", mode);
-  for (const item of spec.paths) {
-    const path = doc.createElementNS(ns, "path");
-    path.setAttribute("d", item.d);
-    if (item.transform) path.setAttribute("transform", item.transform);
-    for (const [name, value] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linejoin": "round" })) path.setAttribute(name, value);
-    svg.append(path);
-  }
-  return svg;
-}
-
 // lib/settings-ui.mjs
 var import_react = __toESM(require("react"), 1);
 
@@ -381,8 +293,95 @@ function registerSubscriptionUI(ctx) {
   ctx.effect(startImageBinding, "magpie-subscription:image-binding");
 }
 
-// client.mjs
-var inject = ["slots"];
+// lib/catalog.mjs
+var ALIAS = "~magpie-sync~";
+function parseLegacyModel(id, mapping) {
+  if (mapping.has(id)) return { ...mapping.get(id), legacy: false };
+  const at = id.indexOf(ALIAS);
+  if (at < 0) return void 0;
+  const base = mapping.get(id.slice(0, at));
+  if (!base) return void 0;
+  const params = new URLSearchParams(id.slice(at + ALIAS.length));
+  if ([...params.keys()].some((x) => !["tier", "effort"].includes(x))) return void 0;
+  const tier = params.get("tier") || void 0, effort = params.get("effort") || void 0;
+  if (tier && !base.advertisedTiers.includes(tier)) return void 0;
+  if (effort && !base.advertisedEfforts.includes(effort)) return void 0;
+  return { ...base, legacy: true, serviceTier: tier, defaultEffort: effort };
+}
+
+// lib/ui-controls.mjs
+var DEFAULT_EFFORT = "__default__";
+function identifyBot(menuLabel, bots) {
+  return (bots ?? []).find((bot) => menuLabel === `${bot.name} 的模型` || menuLabel === `Model for ${bot.name}`);
+}
+function describeSelection(bot, controls) {
+  const ref = bot?.model ?? bot?.appliedModel;
+  const prefix = controls?.providerId + "/";
+  if (!ref?.startsWith(prefix)) return void 0;
+  const id = ref.slice(prefix.length), mapping = new Map((controls.entries ?? []).map((x) => [x.id, x]));
+  const entry = parseLegacyModel(id, mapping);
+  const model = controls.models?.find((x) => x.id === entry?.canonical);
+  if (!entry || !model) return void 0;
+  const choice = controls.choices?.find((x) => x.botId === bot.id && x.model === model.id) ?? controls.choices?.find((x) => x.botId === "__profile_default__" && x.model === model.id);
+  const asked = (bot.effort === "off" ? "none" : bot.effort) ?? choice?.defaultEffort ?? entry.defaultEffort;
+  return {
+    ref,
+    id,
+    entry,
+    model,
+    choice,
+    legacy: entry.legacy,
+    effort: model.reasoningEfforts.includes(asked) ? asked : DEFAULT_EFFORT,
+    tier: choice?.tier ?? entry.serviceTier ?? ""
+  };
+}
+function selectionPayload(bot, controls, tier) {
+  const selected = describeSelection(bot, controls);
+  if (!selected) throw new Error("当前模型不属于此 Magpie 同步供应商");
+  if (tier && !selected.model.serviceTiers.some((x) => x.id === tier)) throw new Error("模型未提供此速度模式");
+  return {
+    botId: bot.id,
+    model: selected.model.id,
+    tier,
+    sessionIds: [...new Set([bot.id, bot.sessionId, ...bot.parts ?? []].filter(Boolean))]
+  };
+}
+function legacyMigration(bot, controls) {
+  const selected = describeSelection(bot, controls);
+  if (!selected?.legacy) return void 0;
+  const supported = selected.model.nativeEfforts ?? [];
+  return {
+    preference: { ...selectionPayload(bot, controls, selected.tier), defaultEffort: selected.choice?.defaultEffort ?? selected.entry.defaultEffort },
+    botPatch: { id: bot.id, model: controls.providerId + "/" + selected.model.id, effort: supported.includes(bot.effort) ? bot.effort : null }
+  };
+}
+
+// lib/speed-icons.mjs
+var BOLT = "M13 2 4 14h7l-1 8 10-12h-7l1-8Z";
+function speedIconSpec(mode) {
+  return {
+    viewBox: "0 0 24 24",
+    mode,
+    paths: mode === "ultrafast" ? [{ d: BOLT, transform: "translate(5 -1) scale(.78)" }, { d: BOLT, transform: "translate(-1 2) scale(.78)" }] : [{ d: BOLT }]
+  };
+}
+function createSpeedIcon(mode, doc = document) {
+  const spec = speedIconSpec(mode), ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", spec.viewBox);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-speed-mode", mode);
+  for (const item of spec.paths) {
+    const path = doc.createElementNS(ns, "path");
+    path.setAttribute("d", item.d);
+    if (item.transform) path.setAttribute("transform", item.transform);
+    for (const [name, value] of Object.entries({ fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linejoin": "round" })) path.setAttribute(name, value);
+    svg.append(path);
+  }
+  return svg;
+}
+
+// lib/speed-button.mjs
 var ROOT = "api/dsh-magpie-catalog-sync";
 var CSS = `
 .bt-effort-label:has(>.mpcs-speed-bolt){display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
@@ -398,272 +397,276 @@ var CSS = `
 .mpcs-speed-option svg{width:15px;height:15px;flex:0 0 15px}
 .bt-model-scroll button[title*="~magpie-sync~"],.bt-model-chip[title*="~magpie-sync~"]{display:none!important}
 `;
-function apply(ctx) {
-  registerSubscriptionUI(ctx);
-  ctx.effect(() => {
-    let stopped = false, scheduled, running = false, controls, controlsAt = 0, roster, rosterAt = 0;
-    const style2 = document.createElement("style");
-    style2.textContent = CSS;
-    document.head.append(style2);
-    const roots = /* @__PURE__ */ new Map(), refreshed = /* @__PURE__ */ new Set();
-    const speedName = (tier) => tier?.id === "ultrafast" ? "Ultra Fast" : tier?.name ?? "默认";
-    async function call(endpoint, payload) {
-      const response = await fetch("api/bot", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ endpoint, payload: payload ?? null })
-      });
-      if (!response.ok) throw new Error(`DSBot HTTP ${response.status}`);
-      const result = await response.json();
-      if (!result.ok) throw new Error(result.error?.message ?? "DSBot 请求失败");
-      return result.value;
+function startSpeedButton() {
+  let stopped = false, scheduled, running = false, controls, controlsAt = 0, roster, rosterAt = 0;
+  const style2 = document.createElement("style");
+  style2.textContent = CSS;
+  document.head.append(style2);
+  const roots = /* @__PURE__ */ new Map(), refreshed = /* @__PURE__ */ new Set();
+  const speedName = (tier) => tier?.id === "ultrafast" ? "Ultra Fast" : tier?.name ?? "默认";
+  async function call(endpoint, payload) {
+    const response = await fetch("api/bot", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ endpoint, payload: payload ?? null })
+    });
+    if (!response.ok) throw new Error(`DSBot HTTP ${response.status}`);
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error?.message ?? "DSBot 请求失败");
+    return result.value;
+  }
+  async function readControls() {
+    if (!controls || Date.now() - controlsAt > 1e4) {
+      const response = await fetch(ROOT + "/controls", { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Magpie 信息尚未加载");
+      controls = await response.json();
+      controlsAt = Date.now();
     }
-    async function readControls() {
-      if (!controls || Date.now() - controlsAt > 1e4) {
-        const response = await fetch(ROOT + "/controls", { credentials: "same-origin" });
-        if (!response.ok) throw new Error("Magpie 信息尚未加载");
-        controls = await response.json();
-        controlsAt = Date.now();
+    return controls;
+  }
+  async function readRoster(force = false) {
+    if (force || !roster || Date.now() - rosterAt > 1e3) {
+      const value = await call("state");
+      roster = { bots: (value.bots ?? []).map(({ id, name, model, appliedModel, effort, sessionId, parts }) => ({ id, name, model, appliedModel, effort, sessionId, parts })) };
+      rosterAt = Date.now();
+    }
+    return roster;
+  }
+  async function configure(endpoint, body = {}) {
+    const response = await fetch(ROOT + "/" + endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-magpie-catalog-sync": "1" },
+      body: JSON.stringify(body)
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error ?? "保存速度失败");
+    controlsAt = 0;
+    return value;
+  }
+  let migrating = false, migrationFinished = false;
+  async function migrateLegacy() {
+    if (stopped || migrating || migrationFinished || !window.dshBot && !document.querySelector(".bt-model-menu")) return;
+    migrating = true;
+    try {
+      const [data, current] = await Promise.all([readControls(), readRoster(true)]);
+      let changed = false;
+      for (const bot of current.bots) {
+        const migration = legacyMigration(bot, data);
+        if (!migration) continue;
+        await configure("selection", migration.preference);
+        await call("update-bot", migration.botPatch);
+        changed = true;
       }
-      return controls;
+      if (changed) {
+        const result = await configure("reconcile");
+        await call("models");
+        rosterAt = 0;
+        migrationFinished = result.compatibilityEntries === 0;
+      } else migrationFinished = data.compatibilityEntries === 0;
+    } catch {
+    } finally {
+      migrating = false;
     }
-    async function readRoster(force = false) {
-      if (force || !roster || Date.now() - rosterAt > 1e3) {
-        const value = await call("state");
-        roster = { bots: (value.bots ?? []).map(({ id, name, model, appliedModel, effort, sessionId, parts }) => ({ id, name, model, appliedModel, effort, sessionId, parts })) };
-        rosterAt = Date.now();
-      }
-      return roster;
-    }
-    async function configure(endpoint, body = {}) {
-      const response = await fetch(ROOT + "/" + endpoint, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json", "x-magpie-catalog-sync": "1" },
-        body: JSON.stringify(body)
-      });
-      const value = await response.json();
-      if (!response.ok) throw new Error(value.error ?? "保存速度失败");
-      controlsAt = 0;
-      return value;
-    }
-    let migrating = false, migrationFinished = false;
-    async function migrateLegacy() {
-      if (stopped || migrating || migrationFinished || !window.dshBot && !document.querySelector(".bt-model-menu")) return;
-      migrating = true;
-      try {
-        const [data, current] = await Promise.all([readControls(), readRoster(true)]);
-        let changed = false;
-        for (const bot of current.bots) {
-          const migration = legacyMigration(bot, data);
-          if (!migration) continue;
-          await configure("selection", migration.preference);
-          await call("update-bot", migration.botPatch);
-          changed = true;
-        }
-        if (changed) {
-          const result = await configure("reconcile");
-          await call("models");
-          rosterAt = 0;
-          migrationFinished = result.compatibilityEntries === 0;
-        } else migrationFinished = data.compatibilityEntries === 0;
-      } catch {
-      } finally {
-        migrating = false;
-      }
-    }
-    function cleanup(menu) {
-      const current = roots.get(menu);
-      current?.closeMenu?.();
-      current?.button.remove();
-      current?.fallback?.remove();
-      roots.delete(menu);
-    }
-    function makeButton(menu) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "mpcs-speed-bolt";
-      button.append(createSpeedIcon("default"));
-      const state = { button, pending: false };
-      button.setAttribute("aria-haspopup", "menu");
+  }
+  function cleanup(menu) {
+    const current = roots.get(menu);
+    current?.closeMenu?.();
+    current?.button.remove();
+    current?.fallback?.remove();
+    roots.delete(menu);
+  }
+  function makeButton(menu) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mpcs-speed-bolt";
+    button.append(createSpeedIcon("default"));
+    const state = { button, pending: false };
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    state.closeMenu = () => {
+      state.popup?.remove();
+      state.popup = void 0;
       button.setAttribute("aria-expanded", "false");
-      state.closeMenu = () => {
-        state.popup?.remove();
-        state.popup = void 0;
-        button.setAttribute("aria-expanded", "false");
-      };
-      button.addEventListener("keydown", (event) => {
-        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) event.stopPropagation();
-      });
-      async function save(next) {
-        state.closeMenu();
-        if (state.pending) return;
-        state.pending = true;
-        button.disabled = true;
-        try {
-          const latest = await readRoster(true), bot = latest.bots.find((x) => x.id === state.bot.id);
-          const current = describeSelection(bot, state.data);
-          if (!current || current.model.id !== state.selection.model.id) throw new Error("模型刚刚改变，请重新打开菜单");
-          await configure("selection", selectionPayload(bot, state.data, next));
-        } catch (error) {
-          button.title = error.message;
-        } finally {
-          state.pending = false;
-          void render();
-        }
+    };
+    button.addEventListener("keydown", (event) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) event.stopPropagation();
+    });
+    async function save(next) {
+      state.closeMenu();
+      if (state.pending) return;
+      state.pending = true;
+      button.disabled = true;
+      try {
+        const latest = await readRoster(true), bot = latest.bots.find((x) => x.id === state.bot.id);
+        const current = describeSelection(bot, state.data);
+        if (!current || current.model.id !== state.selection.model.id) throw new Error("模型刚刚改变，请重新打开菜单");
+        await configure("selection", selectionPayload(bot, state.data, next));
+      } catch (error) {
+        button.title = error.message;
+      } finally {
+        state.pending = false;
+        void render();
       }
-      button.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (state.pending) return;
-        if (state.popup) {
+    }
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (state.pending) return;
+      if (state.popup) {
+        state.closeMenu();
+        return;
+      }
+      const popup = document.createElement("div");
+      popup.className = "bt-menu mpcs-speed-menu";
+      popup.setAttribute("role", "menu");
+      popup.setAttribute("aria-label", "速度模式");
+      const rect = button.getBoundingClientRect();
+      popup.style.left = Math.max(8, Math.min(innerWidth - 164, rect.left)) + "px";
+      popup.style.bottom = Math.max(8, innerHeight - rect.top + 5) + "px";
+      popup.style.background = getComputedStyle(menu).backgroundColor;
+      popup.style.color = getComputedStyle(menu).color;
+      popup.style.backdropFilter = getComputedStyle(menu).backdropFilter;
+      const tiers = [{ id: "", name: "默认" }, ...state.selection.model.serviceTiers];
+      for (const tier of tiers) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "mpcs-speed-option";
+        option.setAttribute("role", "menuitemradio");
+        const active = tier.id === state.selection.tier;
+        option.setAttribute("aria-checked", String(active));
+        option.title = tier.description ?? "";
+        const check = document.createElement("span");
+        check.className = "mpcs-speed-check";
+        check.textContent = active ? "✓" : "";
+        check.setAttribute("aria-hidden", "true");
+        const text = document.createElement("span");
+        text.textContent = speedName(tier);
+        option.append(check, createSpeedIcon(tier.id || "default"), text);
+        option.addEventListener("click", () => void save(tier.id));
+        popup.append(option);
+      }
+      popup.addEventListener("mousedown", (event2) => event2.stopPropagation());
+      popup.addEventListener("keydown", (event2) => {
+        if (event2.key === "Escape") {
+          event2.stopPropagation();
           state.closeMenu();
+          button.focus({ preventScroll: true });
           return;
         }
-        const popup = document.createElement("div");
-        popup.className = "bt-menu mpcs-speed-menu";
-        popup.setAttribute("role", "menu");
-        popup.setAttribute("aria-label", "速度模式");
-        const rect = button.getBoundingClientRect();
-        popup.style.left = Math.max(8, Math.min(innerWidth - 164, rect.left)) + "px";
-        popup.style.bottom = Math.max(8, innerHeight - rect.top + 5) + "px";
-        popup.style.background = getComputedStyle(menu).backgroundColor;
-        popup.style.color = getComputedStyle(menu).color;
-        popup.style.backdropFilter = getComputedStyle(menu).backdropFilter;
-        const tiers = [{ id: "", name: "默认" }, ...state.selection.model.serviceTiers];
-        for (const tier of tiers) {
-          const option = document.createElement("button");
-          option.type = "button";
-          option.className = "mpcs-speed-option";
-          option.setAttribute("role", "menuitemradio");
-          const active = tier.id === state.selection.tier;
-          option.setAttribute("aria-checked", String(active));
-          option.title = tier.description ?? "";
-          const check = document.createElement("span");
-          check.className = "mpcs-speed-check";
-          check.textContent = active ? "✓" : "";
-          check.setAttribute("aria-hidden", "true");
-          const text = document.createElement("span");
-          text.textContent = speedName(tier);
-          option.append(check, createSpeedIcon(tier.id || "default"), text);
-          option.addEventListener("click", () => void save(tier.id));
-          popup.append(option);
-        }
-        popup.addEventListener("mousedown", (event2) => event2.stopPropagation());
-        popup.addEventListener("keydown", (event2) => {
-          if (event2.key === "Escape") {
-            event2.stopPropagation();
-            state.closeMenu();
-            button.focus({ preventScroll: true });
-            return;
-          }
-          if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event2.key)) return;
-          event2.preventDefault();
-          event2.stopPropagation();
-          const options = [...popup.querySelectorAll("button")], index = options.indexOf(document.activeElement);
-          const next = event2.key === "Home" ? 0 : event2.key === "End" ? options.length - 1 : (index + (event2.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
-          options[next].focus({ preventScroll: true });
-        });
-        state.popup = popup;
-        button.setAttribute("aria-expanded", "true");
-        document.body.append(popup);
-        popup.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+        if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event2.key)) return;
+        event2.preventDefault();
+        event2.stopPropagation();
+        const options = [...popup.querySelectorAll("button")], index = options.indexOf(document.activeElement);
+        const next = event2.key === "Home" ? 0 : event2.key === "End" ? options.length - 1 : (index + (event2.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+        options[next].focus({ preventScroll: true });
       });
-      return state;
-    }
-    async function render() {
-      if (stopped || running) return;
-      const menus = [...document.querySelectorAll('.bt-model-menu[role="menu"]')];
-      for (const [menu] of roots) if (!menu.isConnected) cleanup(menu);
-      if (!menus.length) return;
-      running = true;
-      try {
-        const [data, currentRoster] = await Promise.all([readControls(), readRoster()]);
-        if (stopped) return;
-        for (const menu of menus) {
-          const bot = identifyBot(menu.getAttribute("aria-label"), currentRoster.bots);
-          const selection = describeSelection(bot, data);
-          if (!selection) {
-            cleanup(menu);
-            continue;
-          }
-          if (selection.legacy) {
-            migrationFinished = false;
-            void migrateLegacy();
-          }
-          let state = roots.get(menu);
-          if (!state) {
-            state = makeButton(menu);
-            roots.set(menu, state);
-          }
-          Object.assign(state, { bot, selection, data });
-          const nativeLabel = menu.querySelector(".bt-effort-head .bt-effort-label");
-          if (nativeLabel) {
-            state.fallback?.remove();
-            state.fallback = void 0;
-            if (state.button.parentElement !== nativeLabel) nativeLabel.prepend(state.button);
-          } else {
-            const foot = menu.querySelector(".bt-model-foot");
-            if (!foot) continue;
-            if (!state.fallback?.isConnected) {
-              const fallback = document.createElement("div");
-              fallback.className = "mpcs-speed-only";
-              const note = document.createElement("span");
-              note.className = "mpcs-speed-note";
-              note.textContent = "速度";
-              fallback.append(state.button, note);
-              foot.prepend(fallback);
-              state.fallback = fallback;
-            }
-            const refreshKey = selection.ref + ":" + data.updatedAt;
-            if (selection.model.reasoningEfforts.length && !refreshed.has(refreshKey)) {
-              refreshed.add(refreshKey);
-              void call("models").catch(() => {
-              });
-            }
-          }
-          const tier = selection.model.serviceTiers.find((x) => x.id === selection.tier);
-          const supported = selection.model.serviceTiers.length > 0;
-          state.button.disabled = state.pending || !supported;
-          state.button.setAttribute("aria-pressed", String(Boolean(tier)));
-          state.button.setAttribute("aria-label", "速度：" + speedName(tier));
-          const iconMode = tier?.id ?? "default";
-          if (state.button.dataset.speedMode !== iconMode) {
-            state.button.dataset.speedMode = iconMode;
-            state.button.replaceChildren(createSpeedIcon(iconMode));
-          }
-          state.button.title = supported ? `速度：${speedName(tier)}；点击选择速度，按上游规则消耗额度` : "此模型没有上游声明的加速档位";
+      state.popup = popup;
+      button.setAttribute("aria-expanded", "true");
+      document.body.append(popup);
+      popup.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+    });
+    return state;
+  }
+  async function render() {
+    if (stopped || running) return;
+    const menus = [...document.querySelectorAll('.bt-model-menu[role="menu"]')];
+    for (const [menu] of roots) if (!menu.isConnected) cleanup(menu);
+    if (!menus.length) return;
+    running = true;
+    try {
+      const [data, currentRoster] = await Promise.all([readControls(), readRoster()]);
+      if (stopped) return;
+      for (const menu of menus) {
+        const bot = identifyBot(menu.getAttribute("aria-label"), currentRoster.bots);
+        const selection = describeSelection(bot, data);
+        if (!selection) {
+          cleanup(menu);
+          continue;
         }
-      } catch {
-      } finally {
-        running = false;
+        if (selection.legacy) {
+          migrationFinished = false;
+          void migrateLegacy();
+        }
+        let state = roots.get(menu);
+        if (!state) {
+          state = makeButton(menu);
+          roots.set(menu, state);
+        }
+        Object.assign(state, { bot, selection, data });
+        const nativeLabel = menu.querySelector(".bt-effort-head .bt-effort-label");
+        if (nativeLabel) {
+          state.fallback?.remove();
+          state.fallback = void 0;
+          if (state.button.parentElement !== nativeLabel) nativeLabel.prepend(state.button);
+        } else {
+          const foot = menu.querySelector(".bt-model-foot");
+          if (!foot) continue;
+          if (!state.fallback?.isConnected) {
+            const fallback = document.createElement("div");
+            fallback.className = "mpcs-speed-only";
+            const note = document.createElement("span");
+            note.className = "mpcs-speed-note";
+            note.textContent = "速度";
+            fallback.append(state.button, note);
+            foot.prepend(fallback);
+            state.fallback = fallback;
+          }
+          const refreshKey = selection.ref + ":" + data.updatedAt;
+          if (selection.model.reasoningEfforts.length && !refreshed.has(refreshKey)) {
+            refreshed.add(refreshKey);
+            void call("models").catch(() => {
+            });
+          }
+        }
+        const tier = selection.model.serviceTiers.find((x) => x.id === selection.tier);
+        const supported = selection.model.serviceTiers.length > 0;
+        state.button.disabled = state.pending || !supported;
+        state.button.setAttribute("aria-pressed", String(Boolean(tier)));
+        state.button.setAttribute("aria-label", "速度：" + speedName(tier));
+        const iconMode = tier?.id ?? "default";
+        if (state.button.dataset.speedMode !== iconMode) {
+          state.button.dataset.speedMode = iconMode;
+          state.button.replaceChildren(createSpeedIcon(iconMode));
+        }
+        state.button.title = supported ? `速度：${speedName(tier)}；点击选择速度，按上游规则消耗额度` : "此模型没有上游声明的加速档位";
       }
+    } catch {
+    } finally {
+      running = false;
     }
-    const schedule = () => {
-      clearTimeout(scheduled);
-      scheduled = setTimeout(() => void render(), 70);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked"] });
-    const outside = (event) => {
-      for (const state of roots.values()) if (state.popup && !state.popup.contains(event.target) && !state.button.contains(event.target)) state.closeMenu();
-    };
-    document.addEventListener("pointerdown", outside, true);
-    const migrationTimer = setInterval(() => void migrateLegacy(), 5e3);
-    void migrateLegacy();
-    const timer = setInterval(() => void render(), 1200);
-    void render();
-    return () => {
-      stopped = true;
-      clearTimeout(scheduled);
-      clearInterval(timer);
-      clearInterval(migrationTimer);
-      observer.disconnect();
-      document.removeEventListener("pointerdown", outside, true);
-      for (const [menu] of roots) cleanup(menu);
-      style2.remove();
-    };
-  }, "magpie-catalog-sync:dsbot-speed-button");
+  }
+  const schedule = () => {
+    clearTimeout(scheduled);
+    scheduled = setTimeout(() => void render(), 70);
+  };
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-checked"] });
+  const outside = (event) => {
+    for (const state of roots.values()) if (state.popup && !state.popup.contains(event.target) && !state.button.contains(event.target)) state.closeMenu();
+  };
+  document.addEventListener("pointerdown", outside, true);
+  const migrationTimer = setInterval(() => void migrateLegacy(), 5e3);
+  void migrateLegacy();
+  const timer = setInterval(() => void render(), 1200);
+  void render();
+  return () => {
+    stopped = true;
+    clearTimeout(scheduled);
+    clearInterval(timer);
+    clearInterval(migrationTimer);
+    observer.disconnect();
+    document.removeEventListener("pointerdown", outside, true);
+    for (const [menu] of roots) cleanup(menu);
+    style2.remove();
+  };
+}
+
+// client.mjs
+var inject = ["slots"];
+function apply(ctx) {
+  registerSubscriptionUI(ctx);
+  ctx.effect(startSpeedButton, "magpie-catalog-sync:dsbot-speed-button");
 }
 
 return Object.defineProperty({ ...module.exports }, Symbol.toStringTag, { value: "Module" });

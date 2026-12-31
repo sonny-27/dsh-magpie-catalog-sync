@@ -1,6 +1,6 @@
 {
   "name": "dsh-magpie-catalog-sync",
-  "version": "0.4.13",
+  "version": "0.4.14",
   "description": "Automatically import Magpie model capabilities, reasoning efforts and advertised service tiers into DSH and DS Bot.",
   "type": "module",
   "main": "index.mjs",
@@ -24,7 +24,13 @@
   ],
   "engines": {
     "node": ">=22.19",
-    "dsh": "^0.1.5-rc.2 || ^0.2.1-rc.5 || ^0.2.2-rc.1"
+    "dsh": "^0.1.5-rc.2 || ^0.2.1-rc.5 || ^0.2.2-rc.1 || ^0.3.0-alpha.0 || ^0.4.0-rc.1"
+  },
+  "dsBot": {
+    "ui": {
+      "name": "Magpie 订阅",
+      "entry": "./dsbot-client.js"
+    }
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",

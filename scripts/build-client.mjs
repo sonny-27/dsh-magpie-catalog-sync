@@ -17,7 +17,7 @@ const text = [
 const file = path.join(root, 'client.js');
 const reactLicense = (await fs.readFile(new URL('../node_modules/react/LICENSE', import.meta.url), 'utf8')).trim();
 const standalone = await build({ absWorkingDir: root, entryPoints: ['dsbot-client.mjs'],
-  bundle: true, format: 'iife', platform: 'browser', target: 'es2022', charset: 'utf8',
+  bundle: true, format: 'esm', platform: 'browser', target: 'es2022', charset: 'utf8',
   banner: { js: `/*! React, React DOM, and Scheduler
 ${reactLicense}
 */` },
